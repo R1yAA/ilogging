@@ -7,27 +7,29 @@ import (
 	"time"
 
 	"github.com/R1yAA/ilogging/constants"
-	"github.com/R1yAA/ilogging/dto"
-	"github.com/R1yAA/ilogging/ierror"
+	"github.com/R1yAA/ilogging/error"
+	"github.com/R1yAA/ilogging/logstash"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	errors2 "github.com/pkg/errors"
+
+	utils "github.com/R1yAA/ilogging/utils"
 )
 
 func LogstashHandler(ctx *gin.Context) {
 	ctx.Set(constants.TRACE_ID, uuid.NewString())
-	dto.UpdateLogstashData(ctx, "uri", getBasePath(ctx))
-	dto.UpdateLogstashData(ctx, constants.START_TIME, time.Now())
+	logstash.UpdateLogstashData(ctx, "uri", utils.GetBasePath(ctx))
+	logstash.UpdateLogstashData(ctx, constants.START_TIME, time.Now())
 
 	ctx.Next()
 
 	ctx.Writer.Status()
-	dto.UpdateLogstashData(ctx, "statusCode", ctx.Writer.Status())
+	logstash.UpdateLogstashData(ctx, "statusCode", ctx.Writer.Status())
 
 	val, ok := ctx.Get(constants.LOGSTASH_DATA)
-	originalData, _ := val.(dto.LogstashData)
+	originalData, _ := val.(logstash.LogstashData)
 
-	logstashData := make(dto.LogstashData, len(originalData))
+	logstashData := make(logstash.LogstashData, len(originalData))
 	for k, v := range originalData {
 		logstashData[k] = v
 	}
@@ -44,7 +46,7 @@ func LogstashHandler(ctx *gin.Context) {
 	}
 
 	go func(data map[string]interface{}) {
-		dto.AppendLogstashToLogFile(data)
+		logstash.AppendLogstashToLogFile(data)
 	}(logstashData)
 }
 
@@ -68,8 +70,8 @@ func ErrorAndTraceIdHandler(ctx *gin.Context) {
 			panicErr = fmt.Errorf("%v", v)
 		}
 
-		dto.UpdateLogstashData(ctx, constants.ERROR_MESSAGE, panicErr.Error())
-		dto.UpdateLogstashData(ctx, "stackTrace", fmt.Sprintf("%+v", panicErr))
+		logstash.UpdateLogstashData(ctx, constants.ERROR_MESSAGE, panicErr.Error())
+		logstash.UpdateLogstashData(ctx, "stackTrace", fmt.Sprintf("%+v", panicErr))
 		ctx.JSON(http.StatusInternalServerError, ierror.NewError(ctx, panicErr, internalStatusCode))
 		return
 	}
@@ -79,12 +81,12 @@ func ErrorAndTraceIdHandler(ctx *gin.Context) {
 
 		var ginErr *gin.Error
 		if errors.As(lastErr, &ginErr) {
-			dto.UpdateLogstashData(ctx, constants.ERROR_MESSAGE, ginErr.Error())
-			dto.UpdateLogstashData(ctx, "stackTrace", errors2.WithStack(lastErr))
+			logstash.UpdateLogstashData(ctx, constants.ERROR_MESSAGE, ginErr.Error())
+			logstash.UpdateLogstashData(ctx, "stackTrace", errors2.WithStack(lastErr))
 			ctx.JSON(http.StatusInternalServerError, ierror.NewGinError(ginErr, ctx, internalStatusCode))
 		} else {
-			dto.UpdateLogstashData(ctx, constants.ERROR_MESSAGE, lastErr.Error())
-			dto.UpdateLogstashData(ctx, "stackTrace", errors2.WithStack(lastErr))
+			logstash.UpdateLogstashData(ctx, constants.ERROR_MESSAGE, lastErr.Error())
+			logstash.UpdateLogstashData(ctx, "stackTrace", errors2.WithStack(lastErr))
 			ctx.JSON(http.StatusInternalServerError, ierror.NewError(ctx, lastErr, internalStatusCode))
 		}
 	}
@@ -98,14 +100,4 @@ func PanicRecoveryHandler(ctx *gin.Context) {
 		}
 	}()
 	ctx.Next()
-}
-
-func getBasePath(ctx *gin.Context) string {
-	fullURL := ctx.Request.RequestURI
-	for i, c := range fullURL {
-		if c == '?' {
-			return fullURL[:i]
-		}
-	}
-	return fullURL
 }
