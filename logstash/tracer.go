@@ -1,13 +1,11 @@
-package dto
+package logstash
 
 import (
 	"time"
 
-	"github.com/R1yAA/ilogging/constants"
+	fields "github.com/R1yAA/ilogging/constants"
 	"github.com/gin-gonic/gin"
 )
-
-const timingsKey = "timings"
 
 type timingEntry struct {
 	Method    string `json:"method"`
@@ -16,10 +14,6 @@ type timingEntry struct {
 	TimeTaken int64  `json:"timeTaken_ms"`
 }
 
-// TraceFunc records the execution time of the calling function and appends it
-// to the logstash timings slice in the gin context. Designed for use with defer:
-//
-//	defer dto.TraceFunc(ctx, "MyFunction")()
 func TraceFunc(ctx *gin.Context, method string) func() {
 	start := time.Now()
 	return func() {
@@ -31,7 +25,7 @@ func TraceFunc(ctx *gin.Context, method string) func() {
 			TimeTaken: end.Sub(start).Milliseconds(),
 		}
 
-		val, exists := ctx.Get(constants.LOGSTASH_DATA)
+		val, exists := ctx.Get(fields.LOGSTASH_DATA)
 		if !exists {
 			return
 		}
@@ -40,7 +34,7 @@ func TraceFunc(ctx *gin.Context, method string) func() {
 			return
 		}
 
-		existing, _ := logstashData[timingsKey].([]timingEntry)
-		logstashData[timingsKey] = append(existing, entry)
+		existing, _ := logstashData[fields.TIMINGS].([]timingEntry)
+		logstashData[fields.TIMINGS] = append(existing, entry)
 	}
 }

@@ -9,9 +9,26 @@ import (
 	"gopkg.in/natefinch/lumberjack.v2"
 )
 
+type LoggerConfig struct {
+	LogPath    string
+	LogFolder  string
+	MaxSizeMB  int
+	MaxBackups int
+	MaxAgeDays int
+	Compress   bool
+	LogLevel   zapcore.Level
+}
+
 var Ilogger *zap.Logger
 
-func CreateLogger(logPath string) {
+func GetLogger() *zap.Logger {
+	if Ilogger == nil {
+		return zap.NewNop()
+	}
+	return Ilogger
+}
+
+func CreateLogger(cfg LoggerConfig) {
 	hostName, hostErr := os.Hostname()
 	if hostErr != nil {
 		log.Fatal("Unable to find host name")
@@ -31,7 +48,7 @@ func CreateLogger(logPath string) {
 		EncodeCaller:   zapcore.ShortCallerEncoder,
 	}
 
-	logFolder := logPath + "i360/logstash/"
+	logFolder := cfg.LogPath + cfg.LogFolder
 	logFile := logFolder + hostName + "_logstash.log"
 
 	if err := os.MkdirAll(logFolder, os.ModePerm); err != nil {
@@ -46,16 +63,16 @@ func CreateLogger(logPath string) {
 
 	logger := &lumberjack.Logger{
 		Filename:   logFile,
-		MaxSize:    100,
-		MaxBackups: 100,
-		MaxAge:     30,
-		Compress:   true,
+		MaxSize:    cfg.MaxSizeMB,
+		MaxBackups: cfg.MaxBackups,
+		MaxAge:     cfg.MaxAgeDays,
+		Compress:   cfg.Compress,
 	}
 
 	core := zapcore.NewCore(
 		zapcore.NewJSONEncoder(encoderConfig),
 		zapcore.AddSync(logger),
-		zapcore.InfoLevel,
+		cfg.LogLevel,
 	)
 
 	Ilogger = zap.New(core, zap.AddCaller(), zap.AddStacktrace(zapcore.ErrorLevel))
