@@ -25,11 +25,15 @@ func UpdateLogstashData(ctx *gin.Context, key string, value interface{}) {
 	logstashData[key] = value
 }
 
-func AppendLogstashToLogFile(logstashData LogstashData) {
+func AppendLogstashToLogFile(logstashData LogstashData) error {
+	if ilogging.Ilogger == nil {
+		return fields.ErrLoggerNotInitialized
+	}
+
 	logstashData[fields.END_TIME] = time.Now()
 
 	if len(logstashData) == 0 {
-		return
+		return nil
 	}
 
 	startTime, ok := logstashData[fields.START_TIME].(time.Time)
@@ -37,13 +41,11 @@ func AppendLogstashToLogFile(logstashData LogstashData) {
 		logstashData[fields.TIME_TAKEN] = time.Since(startTime).Milliseconds()
 	}
 
-	if ilogging.Ilogger == nil {
-		return
-	}
-
+	logger := ilogging.GetLogger()
 	if logstashData[fields.ERROR_MESSAGE] != nil {
-		ilogging.Ilogger.Error("logstash", zap.Any("data", logstashData))
+		logger.Error("logstash", zap.Any("data", logstashData))
 	} else {
-		ilogging.Ilogger.Info("logstash", zap.Any("data", logstashData))
+		logger.Info("logstash", zap.Any("data", logstashData))
 	}
+	return nil
 }

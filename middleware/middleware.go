@@ -23,7 +23,6 @@ func LogstashHandler(ctx *gin.Context) {
 
 	ctx.Next()
 
-	ctx.Writer.Status()
 	logstash.UpdateLogstashData(ctx, "statusCode", ctx.Writer.Status())
 
 	val, ok := ctx.Get(constants.LOGSTASH_DATA)
